@@ -4,6 +4,19 @@ All notable changes to ClipVault are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Exact duplicate clipboard detection across the full SQLite history. Re-copying an existing clip refreshes its timestamp instead of creating another history entry, while preserving its item ID and pinned status.
+- Indexed exact-text lookup and timestamp updates in the database service, including deterministic selection when legacy databases contain duplicate records.
+- Clipboard service and UI model synchronization for updated and previously unloaded history entries.
+- Automated database, service, and UI tests for duplicate detection, normalization, pinned-item preservation, history promotion, and database failure handling.
+
+### Changed
+
+- Expanded the automated test suite to 124 tests, with end-to-end checks passing.
+
 ## [1.2.0] - 2026-11-24
 
 ### Added
