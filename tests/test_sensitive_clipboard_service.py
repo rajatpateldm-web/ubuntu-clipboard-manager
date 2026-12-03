@@ -28,6 +28,8 @@ class TestClipboardServiceSensitivity(unittest.TestCase):
         self.mock_db_cls = self.db_patcher.start()
         self.mock_db = MagicMock()
         self.mock_db.load_history.return_value = []
+        self.mock_db.find_duplicate_by_text.return_value = ("not_found", None)
+        self.mock_db.save_item.return_value = True
         self.mock_db_cls.return_value = self.mock_db
 
     def tearDown(self):

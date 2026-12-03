@@ -348,6 +348,8 @@ class ClipboardService(QObject):
     """
     # Emits (item_id, text, timestamp)
     new_item = pyqtSignal(str, str, float)
+    # Emits (item_id, text, timestamp, pinned)
+    item_updated = pyqtSignal(str, str, float, bool)
     # Emits item_id of the trimmed item
     item_trimmed = pyqtSignal(str)
 
@@ -593,23 +595,63 @@ class ClipboardService(QObject):
         if self._ignore_next or (self._ignore_text and normalized == normalize_text(self._ignore_text)):
             return
 
-        self._last_text = normalized
-        # Synchronize back to the worker thread to prevent duplicate events on focus shift
-        if hasattr(self, "_worker"):
-            self._worker._last_text = normalized
+        lookup_status, existing = self._db.find_duplicate_by_text(normalized)
+        if lookup_status == "error":
+            log.warning("Skipping clipboard capture due to database duplicate lookup error")
+            return
+
+        timestamp = time.time()
+
+        if lookup_status == "found" and existing is not None:
+            item_id = existing["id"]
+            pinned = bool(existing["pinned"])
+            update_status = self._db.update_item_timestamp(item_id, timestamp)
+            if update_status == "error":
+                log.warning("Skipping duplicate update due to database timestamp update error")
+                return
+            if update_status == "updated":
+                self._sync_last_text(normalized)
+                self._update_or_promote_in_history(item_id, normalized, timestamp, pinned)
+                self.item_updated.emit(item_id, normalized, timestamp, pinned)
+                self._trim_history()
+                return
+            # update_status == "not_found": row was deleted concurrently; fall through to save new row
 
         item_id = uuid.uuid4().hex
-        timestamp = time.time()
+        if not self._db.save_item(item_id, normalized, timestamp, pinned=False):
+            log.warning("Skipping in-memory history update due to database save error")
+            return
+
+        self._sync_last_text(normalized)
         # New items are always unpinned initially
         self.history.insert(0, {"id": item_id, "text": normalized, "timestamp": timestamp, "pinned": False})
         # Keep history sorted: pinned items first (newest-first), then unpinned items (newest-first)
         sort_history_items(self.history)
 
-        self._db.save_item(item_id, normalized, timestamp, pinned=False)
         self.new_item.emit(item_id, normalized, timestamp)
 
         # Enforce history limit
         self._trim_history()
+
+    def _sync_last_text(self, text: str) -> None:
+        """Update consecutive-copy suppression state across service and worker."""
+        self._last_text = text
+        if hasattr(self, "_worker"):
+            self._worker._last_text = text
+
+    def _update_or_promote_in_history(
+        self, item_id: str, text: str, timestamp: float, pinned: bool
+    ) -> None:
+        """Update an existing entry in self.history or promote an older SQLite record."""
+        for item in self.history:
+            if item["id"] == item_id:
+                item["timestamp"] = timestamp
+                item["pinned"] = pinned
+                sort_history_items(self.history)
+                return
+
+        self.history.insert(0, {"id": item_id, "text": text, "timestamp": timestamp, "pinned": pinned})
+        sort_history_items(self.history)
 
     def _trim_history(self):
         """Silently discard old unpinned items and notify UI."""

@@ -92,6 +92,20 @@ class ClipboardModel(QAbstractListModel):
         self._sort_items()
         self.endResetModel()
 
+    def upsert_item(self, item_id: str, text: str, timestamp: float, pinned: bool = False):
+        """Update an existing item's timestamp and pinned state, or insert if not yet loaded."""
+        for item in self._items:
+            if item["id"] == item_id:
+                self.beginResetModel()
+                item["timestamp"] = timestamp
+                item["time_str"] = datetime.fromtimestamp(timestamp).strftime("%H:%M:%S")
+                item["pinned"] = pinned
+                self._sort_items()
+                self.endResetModel()
+                return
+
+        self.add_item(item_id, text, timestamp, pinned=pinned)
+
     def remove_item(self, item_id: str) -> bool:
         """Remove an item by unique ID."""
         for row, item in enumerate(self._items):

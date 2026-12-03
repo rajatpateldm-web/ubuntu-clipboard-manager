@@ -80,6 +80,24 @@ class TestClipboardModel(unittest.TestCase):
         self.assertEqual(self.model.data(idx1, ItemIdRole), "id2")
         self.assertFalse(self.model.data(idx1, PinnedRole))
 
+    def test_upsert_item_updates_existing_and_promotes_missing(self):
+        """upsert_item updates timestamp and re-sorts existing items, or inserts missing ones."""
+        self.model.add_item("id1", "First", 100.0, pinned=False)
+        self.model.add_item("id2", "Second", 200.0, pinned=False)
+        self.model.add_item("pin1", "Pinned", 50.0, pinned=True)
+
+        # Updating id1 timestamp to 300.0 moves it above id2, but still below pin1
+        self.model.upsert_item("id1", "First", 300.0, pinned=False)
+        self.assertEqual(self.model.rowCount(), 3)
+        self.assertEqual(self.model.data(self.model.index(0, 0), ItemIdRole), "pin1")
+        self.assertEqual(self.model.data(self.model.index(1, 0), ItemIdRole), "id1")
+        self.assertEqual(self.model.data(self.model.index(2, 0), ItemIdRole), "id2")
+
+        # Upserting a missing item inserts it in sorted position
+        self.model.upsert_item("old_db_id", "Promoted", 400.0, pinned=False)
+        self.assertEqual(self.model.rowCount(), 4)
+        self.assertEqual(self.model.data(self.model.index(1, 0), ItemIdRole), "old_db_id")
+
 
 class TestClipboardProxyModel(unittest.TestCase):
     """Test search filtering and ordering in ClipboardProxyModel."""
