@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rajatpateldm-web/ubuntu-clipboard-manager/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/Release-v1.2.0-blue?style=for-the-badge" alt="Version 1.2.0 Release" /></a>
+  <a href="https://github.com/rajatpateldm-web/ubuntu-clipboard-manager/releases/tag/v1.3.0"><img src="https://img.shields.io/badge/Release-v1.3.0-blue?style=for-the-badge" alt="Version 1.3.0 Release" /></a>
   <a href="https://snapcraft.io/clipvault-teckscaler"><img src="https://img.shields.io/badge/Snapcraft-clipvault--teckscaler-orange?style=for-the-badge&logo=snapcraft" alt="Snapcraft Package" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License" /></a>
   <a href="https://teckscaler.com/clipvault-clipboard-manager/"><img src="https://img.shields.io/badge/Website-TeckScaler-0f172a?style=for-the-badge" alt="Official ClipVault Page" /></a>
@@ -19,7 +19,7 @@
   <img src="https://img.shields.io/badge/Python-3.12+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+" />
   <img src="https://img.shields.io/badge/Qt-PyQt6-41CD52?style=flat-square&logo=qt&logoColor=white" alt="PyQt6" />
   <img src="https://img.shields.io/badge/Platform-Ubuntu%20%7C%20Wayland%20%7C%20X11-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu Wayland X11" />
-  <img src="https://img.shields.io/badge/Tests-109%20passed-success?style=flat-square" alt="109 Tests Passing" />
+  <img src="https://img.shields.io/badge/Tests-124%20passed-success?style=flat-square" alt="124 Tests Passing" />
   <img src="https://img.shields.io/badge/Storage-SQLite%20WAL%20(0600)-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite WAL Storage" />
 </p>
 
@@ -29,17 +29,27 @@ ClipVault tracks your text clipboard history on Ubuntu, GNOME Wayland, and X11 d
 |---|---|
 | <img src="store-assets/5-gif-theme-cycling.gif" alt="ClipVault Theme Cycling Animation" width="400" /> | <img src="store-assets/6-gif-font-options.gif" alt="ClipVault Font Customization Demo" width="400" /> |
 
-## What Is New in Version 1.2.0
+## What Is New in Version 1.3.0
 
-The v1.2.0 release introduces quick copy workflows, bulk history management, and interface refinements:
+The v1.3.0 release introduces smart duplicate detection across your full clipboard history:
+
+- **Exact Duplicate Detection:** Re-copying an existing clip across your full SQLite history refreshes its timestamp instead of creating another entry, preserving its item ID and pinned status.
+- **Indexed Exact-Text Lookup:** Fast indexed lookup and timestamp updates in the database service, with deterministic selection when legacy databases contain duplicate records.
+- **Synchronized History Promotion:** Seamless clipboard service and UI model synchronization for updated and previously unloaded history entries.
+- **Expanded Test Suite:** 124 automated unit and integration tests covering duplicate detection, normalization, pinned-item preservation, history promotion, and database failure handling, with end-to-end checks passing.
+
+## Previous Releases
+
+### Version 1.2.0
+
+The v1.2.0 release introduced quick copy workflows, bulk history management, and interface refinements:
 
 - **Bulk History Cleanup Tool:** Delete unpinned history entries using four standard presets (Older than 24 Hours, 7 Days, 30 Days, or All Unpinned) with a safety confirmation modal. Pinned clips are permanently preserved across every threshold. Built with a safe default Cancel action, backdrop scrim click ignore protection, and live count feedback.
 - **Quick Copy Keyboard Shortcuts:** In-window `Ctrl+1` through `Ctrl+9` and `Enter` shortcuts instantly copy the selected visible item to the system clipboard and dismiss the window, accompanied by visual shortcut badges (`^1` through `^9`) on item cards.
 - **Theme-Aware Selection Indicators:** Polished radio button controls with distinct circular indicators and accent highlights in both Dark and Light modes.
 - **Centered Version Footer:** Updated window footer displaying the application version centered cleanly.
-- **Expanded Test Suite:** 109 automated unit and integration tests covering bulk cleanup, quick copy shortcuts, model pruning, and theme styling.
 
-## Previous Releases (v1.1.0)
+### Version 1.1.0
 
 The v1.1.0 release delivered visual personalization, native background capture, and security hardening:
 
@@ -113,7 +123,7 @@ Sensitive credentials copied from password managers are identified through MIME 
 
 ## Supported Color Palettes
 
-ClipVault v1.1.0 includes ten curated developer palettes. Each palette adapts to both Dark Mode and Light Mode:
+ClipVault includes ten curated developer palettes. Each palette adapts to both Dark Mode and Light Mode:
 
 | Palette | Aesthetic Style | Accent Highlight | Primary Use Case |
 |---|---|---|---|
@@ -211,7 +221,8 @@ The test script runs in an offscreen Qt environment and verifies:
 - Developer color schemes, stylesheet generation, and live palette switching.
 - Persistent X11 and XWayland background clipboard helper process streaming and deduplication.
 - Bounded IPC command parsing and single-instance socket communication.
-- Virtualized `QListView` model and proxy filtering (`109` automated unit and integration tests plus full end-to-end GUI validation).
+- Exact duplicate clipboard detection, normalization, pinned-item preservation, and history promotion.
+- Virtualized `QListView` model and proxy filtering (`124` automated unit and integration tests plus full end-to-end GUI validation).
 
 ## Guides and Architecture Breakdown
 
