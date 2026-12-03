@@ -89,6 +89,77 @@ class TestDatabaseService(unittest.TestCase):
         ids = [item["id"] for item in history]
         self.assertIn("pin1", ids)
 
+    def test_find_duplicate_by_text_match_and_no_match(self):
+        """find_duplicate_by_text distinguishes exact match from genuine no-match."""
+        service = DatabaseService(db_filename=self.test_db)
+        service.save_item("id1", "Alpha", 1000.0, pinned=False)
+
+        status, item = service.find_duplicate_by_text("Alpha")
+        self.assertEqual(status, "found")
+        self.assertEqual(item["id"], "id1")
+        self.assertFalse(item["pinned"])
+
+        status_missing, missing = service.find_duplicate_by_text("Beta")
+        self.assertEqual(status_missing, "not_found")
+        self.assertIsNone(missing)
+
+    def test_find_duplicate_by_text_legacy_duplicates_prefer_pinned_then_newest(self):
+        """Legacy duplicate rows resolve deterministically: pinned first, then newest timestamp."""
+        service = DatabaseService(db_filename=self.test_db)
+        # Case 1: unpinned newer vs pinned older -> prefer pinned
+        service.save_item("unpinned_new", "Shared Text", 2000.0, pinned=False)
+        service.save_item("pinned_old", "Shared Text", 1000.0, pinned=True)
+
+        status, item = service.find_duplicate_by_text("Shared Text")
+        self.assertEqual(status, "found")
+        self.assertEqual(item["id"], "pinned_old")
+        self.assertTrue(item["pinned"])
+
+        # Case 2: two unpinned duplicates -> prefer newest timestamp
+        service.save_item("u_old", "Unpinned Dup", 1000.0, pinned=False)
+        service.save_item("u_new", "Unpinned Dup", 3000.0, pinned=False)
+
+        status2, item2 = service.find_duplicate_by_text("Unpinned Dup")
+        self.assertEqual(status2, "found")
+        self.assertEqual(item2["id"], "u_new")
+
+    def test_find_duplicate_by_text_outside_load_history_window(self):
+        """find_duplicate_by_text finds unpinned records older than the 100-item load_history window."""
+        service = DatabaseService(db_filename=self.test_db)
+        service.save_item("oldest_target", "Very Old Clip", 10.0, pinned=False)
+        for i in range(105):
+            service.save_item(f"recent_{i}", f"Recent {i}", 100.0 + i, pinned=False)
+
+        loaded_ids = {item["id"] for item in service.load_history(limit=100)}
+        self.assertNotIn("oldest_target", loaded_ids)
+
+        status, item = service.find_duplicate_by_text("Very Old Clip")
+        self.assertEqual(status, "found")
+        self.assertEqual(item["id"], "oldest_target")
+
+    def test_find_duplicate_by_text_error_distinguished_from_not_found(self):
+        """Database errors return ('error', None), never ('not_found', None)."""
+        service = DatabaseService(db_filename=self.test_db)
+        with patch.object(service, "_connect", side_effect=sqlite3.OperationalError("db locked")):
+            status, item = service.find_duplicate_by_text("Anything")
+        self.assertEqual(status, "error")
+        self.assertIsNone(item)
+
+    def test_update_item_timestamp_states(self):
+        """update_item_timestamp distinguishes 'updated', 'not_found', and 'error'."""
+        service = DatabaseService(db_filename=self.test_db)
+        service.save_item("id1", "Pinned Note", 1000.0, pinned=True)
+
+        self.assertEqual(service.update_item_timestamp("id1", 2500.0), "updated")
+        history = service.load_history()
+        self.assertEqual(history[0]["timestamp"], 2500.0)
+        self.assertTrue(history[0]["pinned"])
+
+        self.assertEqual(service.update_item_timestamp("nonexistent", 3000.0), "not_found")
+
+        with patch.object(service, "_connect", side_effect=sqlite3.OperationalError("disk error")):
+            self.assertEqual(service.update_item_timestamp("id1", 4000.0), "error")
+
 
 if __name__ == "__main__":
     unittest.main()

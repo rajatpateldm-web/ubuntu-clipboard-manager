@@ -72,13 +72,16 @@ class DatabaseService:
                 columns = [info[1] for info in cursor.fetchall()]
                 if "pinned" not in columns:
                     cursor.execute("ALTER TABLE clipboard_history ADD COLUMN pinned INTEGER DEFAULT 0")
+                cursor.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_clipboard_history_text ON clipboard_history(text)"
+                )
                 conn.commit()
             self._restrict_db_permissions()
             log.info("Database initialized successfully at: %s", self.db_path)
         except (sqlite3.Error, OSError) as exc:
             log.error("Failed to initialize SQLite database: %s", exc)
 
-    def save_item(self, item_id: str, text: str, timestamp: float, pinned: bool = False):
+    def save_item(self, item_id: str, text: str, timestamp: float, pinned: bool = False) -> bool:
         """Save or update a clipboard item immediately in the database."""
         try:
             with self._connect() as conn:
@@ -89,8 +92,69 @@ class DatabaseService:
                 )
                 conn.commit()
             self._restrict_db_permissions()
+            return True
         except (sqlite3.Error, OSError) as exc:
             log.error("Error saving item %s to database: %s", item_id, exc)
+            return False
+
+    def find_duplicate_by_text(self, text: str) -> tuple[str, dict | None]:
+        """
+        Look up an existing clipboard record with exact normalized text across all history.
+
+        Returns:
+            ("found", item_dict) if a matching record exists (preferring pinned, then newest).
+            ("not_found", None) if the query succeeded with no matching record.
+            ("error", None) if a database or OS error prevented the lookup.
+        """
+        try:
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT id, text, timestamp, pinned FROM clipboard_history "
+                    "WHERE text = ? ORDER BY pinned DESC, timestamp DESC, id ASC LIMIT 1",
+                    (text,),
+                )
+                row = cursor.fetchone()
+            if row is None:
+                return "not_found", None
+            return "found", {
+                "id": row[0],
+                "text": row[1],
+                "timestamp": row[2],
+                "pinned": bool(row[3]),
+            }
+        except (sqlite3.Error, OSError) as exc:
+            log.error("Error checking duplicate text in database: %s", exc)
+            return "error", None
+
+    def update_item_timestamp(self, item_id: str, timestamp: float) -> str:
+        """
+        Update only the timestamp of an existing clipboard item, preserving id and pinned state.
+
+        Returns:
+            "updated" if the row existed and was updated.
+            "not_found" if no row with item_id exists.
+            "error" if a database or OS error occurred.
+        """
+        try:
+            with self._connect() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "UPDATE clipboard_history SET timestamp = ? WHERE id = ?",
+                    (timestamp, item_id),
+                )
+                updated_rows = cursor.rowcount if cursor.rowcount is not None else 0
+                conn.commit()
+            if updated_rows > 0:
+                try:
+                    self._restrict_db_permissions()
+                except OSError as exc:
+                    log.warning("Updated timestamp for item %s, but failed to restrict permissions: %s", item_id, exc)
+                return "updated"
+            return "not_found"
+        except (sqlite3.Error, OSError) as exc:
+            log.error("Error updating timestamp for item %s: %s", item_id, exc)
+            return "error"
 
     def set_pinned(self, item_id: str, pinned: bool):
         """Update the pinned state of a clipboard item in the database."""

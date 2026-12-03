@@ -132,6 +132,7 @@ class MainWindow(QMainWindow):
         # ── Clipboard service ─────────────────────────────────────────
         self._service = ClipboardService(self)
         self._service.new_item.connect(self._on_new_clip)
+        self._service.item_updated.connect(self._on_clip_updated)
         self._service.item_trimmed.connect(self._on_item_trimmed)
 
         # Load initial history from database/service
@@ -539,6 +540,11 @@ class MainWindow(QMainWindow):
         self._model.add_item(item_id, text, ts, pinned=False)
         self._update_empty_state()
         self._scroll_to_top()
+
+    def _on_clip_updated(self, item_id: str, text: str, timestamp: float, pinned: bool = False):
+        """Update an existing clipboard entry's timestamp and re-sort the model."""
+        self._model.upsert_item(item_id, text, timestamp, pinned=pinned)
+        self._update_empty_state()
 
     def _load_initial_history(self):
         """Load history items from service into virtualized model."""
