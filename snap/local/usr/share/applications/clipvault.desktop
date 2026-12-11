@@ -8,3 +8,4 @@ Type=Application
 Categories=Utility;
 Keywords=clipboard;history;manager;copy;paste;
 StartupNotify=false
+StartupWMClass=ClipVault

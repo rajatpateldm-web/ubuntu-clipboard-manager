@@ -61,6 +61,7 @@ parts:
     source: .
     stage:
       - main.py
+      - data/icons
       - services
       - ui
       - -services/__pycache__

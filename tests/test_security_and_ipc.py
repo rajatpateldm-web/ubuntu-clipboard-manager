@@ -13,7 +13,14 @@ from unittest.mock import patch
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
-from main import _MAX_IPC_BYTES, configure_icon_theme, parse_ipc_command
+from main import (
+    DEFAULT_DESKTOP_FILE_NAME,
+    _MAX_IPC_BYTES,
+    configure_icon_theme,
+    parse_ipc_command,
+    resolve_app_icon,
+    resolve_desktop_file_name,
+)
 from services.clipboard_service import MAX_TEXT_LENGTH, normalize_text, sort_history_items
 from services.database_service import DatabaseService
 
@@ -77,6 +84,39 @@ class TestSecurityAndResourceSafety(unittest.TestCase):
             configure_icon_theme()
             self.assertIn(snap_icons, QIcon.themeSearchPaths())
             self.assertEqual(QIcon.fallbackThemeName(), "Adwaita")
+
+    def test_resolve_desktop_file_name_for_snap_and_standard_environments(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(resolve_desktop_file_name(), DEFAULT_DESKTOP_FILE_NAME)
+
+        with patch.dict(
+            os.environ,
+            {"SNAP_NAME": "clipvault-teckscaler", "SNAP_INSTANCE_NAME": "clipvault-teckscaler"},
+            clear=True,
+        ):
+            self.assertEqual(resolve_desktop_file_name(), "clipvault-teckscaler_clipvault-teckscaler")
+
+        with patch.dict(
+            os.environ,
+            {"SNAP_NAME": "clipvault-teckscaler", "SNAP_INSTANCE_NAME": "clipvault-teckscaler_dev"},
+            clear=True,
+        ):
+            self.assertEqual(resolve_desktop_file_name(), "clipvault-teckscaler_dev_clipvault-teckscaler")
+
+    def test_resolve_app_icon_loads_repo_and_snap_icons(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        _app = QApplication.instance() or QApplication([])
+
+        with patch.dict(os.environ, {"SNAP": ""}, clear=False):
+            icon = resolve_app_icon()
+            self.assertFalse(icon.isNull())
+
+        snap_gui = os.path.join(self.temp_dir, "meta", "gui")
+        os.makedirs(snap_gui, exist_ok=True)
+        shutil.copy2("data/icons/com.teckscaler.ClipVault.png", os.path.join(snap_gui, "icon.png"))
+        with patch.dict(os.environ, {"SNAP": self.temp_dir}, clear=False):
+            snap_icon = resolve_app_icon()
+            self.assertFalse(snap_icon.isNull())
 
 
 if __name__ == "__main__":

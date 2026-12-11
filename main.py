@@ -30,11 +30,50 @@ from ui.styles import (
 
 SERVER_NAME = "ClipVaultLocalServer"
 _MAX_IPC_BYTES = 64
+DEFAULT_DESKTOP_FILE_NAME = "com.teckscaler.ClipVault"
 
 
 def parse_ipc_command(raw_data: bytes) -> str:
     """Decode and bound an incoming IPC command payload."""
     return raw_data[:_MAX_IPC_BYTES].decode("utf-8", errors="ignore").strip()
+
+
+def resolve_desktop_file_name() -> str:
+    """Return the desktop entry ID expected by Wayland/X11 compositors."""
+    snap_name = os.environ.get("SNAP_NAME", "").strip()
+    snap_instance = os.environ.get("SNAP_INSTANCE_NAME", "").strip() or snap_name
+    if snap_instance:
+        target_app = snap_name or snap_instance
+        return f"{snap_instance}_{target_app}"
+    return DEFAULT_DESKTOP_FILE_NAME
+
+
+def resolve_app_icon() -> QIcon:
+    """Load the ClipVault application icon from packaged or repo assets."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    candidates: list[str] = []
+
+    snap_dir = os.environ.get("SNAP", "").strip()
+    if snap_dir:
+        candidates.extend([
+            os.path.join(snap_dir, "meta", "gui", "icon.png"),
+            os.path.join(snap_dir, "meta", "gui", "icon.svg"),
+        ])
+
+    candidates.extend([
+        os.path.join(base_dir, "data", "icons", "com.teckscaler.ClipVault.png"),
+        os.path.join(base_dir, "data", "icons", "com.teckscaler.ClipVault.svg"),
+        "/app/share/icons/hicolor/512x512/apps/com.teckscaler.ClipVault.png",
+        "/app/share/icons/hicolor/scalable/apps/com.teckscaler.ClipVault.svg",
+    ])
+
+    for path in candidates:
+        if os.path.isfile(path):
+            icon = QIcon(path)
+            if not icon.isNull():
+                return icon
+
+    return QIcon.fromTheme(DEFAULT_DESKTOP_FILE_NAME)
 
 
 def configure_icon_theme() -> None:
@@ -72,7 +111,11 @@ def main():
     # Otherwise, this is the primary instance. Create the Qt application.
     app = QApplication(sys.argv)
     app.setApplicationName("ClipVault")
+    app.setDesktopFileName(resolve_desktop_file_name())
     configure_icon_theme()
+    app_icon = resolve_app_icon()
+    if not app_icon.isNull():
+        app.setWindowIcon(app_icon)
 
     # Load saved theme, color scheme, and font preferences from QSettings
     settings = QSettings("ClipVault", "App")
