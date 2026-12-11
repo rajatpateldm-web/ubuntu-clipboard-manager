@@ -4,6 +4,16 @@ All notable changes to ClipVault are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-11
+
+### Fixed
+
+- Set `QApplication.setDesktopFileName()` via `resolve_desktop_file_name()` in `main.py` so Wayland compositors (`xdg_toplevel.set_app_id`) and X11 (`_GTK_APPLICATION_ID`) match ClipVault's desktop entry instead of falling back to `python3` and showing a generic gear icon on the dock.
+- Set `QApplication.setWindowIcon()` via `resolve_app_icon()` from packaged Snap, Flatpak, or repository assets with theme fallback.
+- Added `StartupWMClass=ClipVault` to `data/com.teckscaler.ClipVault.desktop`, `flatpak/com.teckscaler.ClipVault.desktop`, and `snap/local/usr/share/applications/clipvault.desktop` for consistent X11 `WM_CLASS` matching.
+- Removed the duplicate `snap/gui/clipvault.desktop` entry and staged `data/icons` in `snap/snapcraft.yaml`.
+- Added unit tests for `resolve_desktop_file_name()` and `resolve_app_icon()` in `tests/test_security_and_ipc.py`.
+
 ## [1.3.0] - 2026-12-03
 
 ### Added

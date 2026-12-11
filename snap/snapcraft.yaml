@@ -1,5 +1,5 @@
 name: clipvault-teckscaler
-version: '1.3.0'
+version: '1.3.1'
 summary: Privacy-first Linux clipboard manager with Wayland and password filtering
 description: |
   ClipVault is a lightweight, privacy-focused clipboard manager for Linux desktop environments,
